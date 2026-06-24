@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Verifure</title>
+<style>
+*,*::before,*::after{
+  margin:0;padding:0;box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+}
+
+/* ── body просто скроллится — никакого overflow:hidden ── */
+html{background:#0f0f0f;}
+body{
+  background:#0f0f0f;
+  font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+  color:#fff;
+  -webkit-font-smoothing:antialiased;
+  /* место для фиксированных полос сверху и снизу */
+  padding-top:42px;
+  padding-bottom:calc(62px + env(safe-area-inset-bottom,0px));
+}
+
+/* ── ДЕМО-ПОЛОСА (fixed сверху) ── */
+.demo{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  background:#0f0f0f;
+  border-bottom:1px solid rgba(255,255,255,.07);
+  display:flex;gap:6px;
+  padding:8px 10px;
+  overflow-x:auto;scrollbar-width:none;
+}
+.demo::-webkit-scrollbar{display:none;}
+.dc{
+  padding:5px 12px;border-radius:100px;
+  border:1px solid rgba(255,255,255,.15);
+  background:transparent;color:rgba(255,255,255,.5);
+  font-size:12px;font-family:inherit;
+  white-space:nowrap;flex-shrink:0;
+  cursor:pointer;touch-action:manipulation;user-select:none;
+}
+.dc.on{background:rgba(42,171,238,.2);border-color:rgba(42,171,238,.5);color:#2AABEE;}
+
+/* ── СТРАНИЦЫ ── */
+.page{display:none;padding:10px 12px 8px;}
+.page.on{display:block;}
+
+/* ── ЗАГОЛОВОК ГЛАВНОЙ ── */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 2px 12px;}
+.hdr-l{display:flex;align-items:center;gap:8px;}
+.hdr-ico{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#2AABEE,#007AFF);display:flex;align-items:center;justify-content:center;font-size:14px;}
+.hdr-t{font-size:19px;font-weight:800;letter-spacing:-.4px;}
+.online{font-size:11px;font-weight:600;padding:4px 9px;border-radius:100px;background:rgba(52,199,89,.15);color:#34C759;border:1px solid rgba(52,199,89,.3);}
+
+/* ── ЗАГОЛОВОК СТРАНИЦЫ ── */
+.ptitle{display:flex;align-items:center;justify-content:space-between;padding:10px 2px 12px;}
+.ptitle h1{font-size:24px;font-weight:800;letter-spacing:-.8px;}
+
+/* ── КАРТОЧКА ПАРЫ ── */
+.cc{
+  border-radius:18px;border:1px solid rgba(255,45,85,.2);
+  background:
+    radial-gradient(ellipse at 15% 50%,rgba(255,45,85,.17) 0%,transparent 55%),
+    radial-gradient(ellipse at 85% 50%,rgba(42,171,238,.11) 0%,transparent 55%),
+    rgba(255,255,255,.03);
+  padding:16px;margin-bottom:10px;
+}
+.cc-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(255,45,85,.15);border:1px solid rgba(255,45,85,.28);
+  color:#FF2D55;padding:4px 11px;border-radius:100px;
+  font-size:13px;font-weight:600;margin-bottom:13px;
+}
+.avs{display:flex;align-items:center;justify-content:center;margin-bottom:10px;}
+.av{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:#fff;border:2px solid rgba(15,15,15,.6);flex-shrink:0;}
+.av1{background:linear-gradient(135deg,#2AABEE,#007AFF);}
+.av2{background:linear-gradient(135deg,#FF2D55,#FF9500);margin-left:-8px;}
+.av-h{width:20px;height:20px;background:rgba(15,15,15,.85);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;margin:0 -4px;z-index:1;border:1px solid rgba(255,255,255,.08);position:relative;}
+.cc-name{text-align:center;font-size:16px;font-weight:700;letter-spacing:-.3px;margin-bottom:7px;}
+.cc-lvl{text-align:center;margin-bottom:13px;}
+.cc-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px;}
+.cc-cell{background:rgba(0,0,0,.28);border-radius:10px;padding:9px 11px;}
+.cclbl{font-size:11px;color:rgba(255,255,255,.4);margin-bottom:1px;}
+.ccval{font-size:15px;font-weight:700;}
+.ccval.bl{color:#2AABEE;}
+
+/* ── ЗНАЧКИ УРОВНЕЙ ── */
+.lvb{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:100px;font-size:13px;font-weight:600;}
+.ln{background:rgba(0,122,255,.12);border:1px solid rgba(0,122,255,.28);color:#5BA4FF;}
+.lb{background:rgba(205,127,50,.12);border:1px solid rgba(205,127,50,.28);color:#CD7F32;}
+.ls{background:rgba(192,192,220,.1);border:1px solid rgba(192,192,220,.22);color:#C0C0D5;}
+.lg{background:rgba(255,159,10,.12);border:1px solid rgba(255,159,10,.28);color:#FF9F0A;}
+.ld{background:rgba(0,180,216,.12);border:1px solid rgba(0,180,216,.28);color:#00B4D8;}
+.ll{background:rgba(175,82,222,.12);border:1px solid rgba(175,82,222,.28);color:#AF52DE;}
+
+/* ── ПРОГРЕСС-БАРЫ ── */
+.pb-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.pb-l{font-size:12px;color:rgba(255,255,255,.4);}
+.pb-v{font-size:12px;font-weight:700;}
+.pb-bg{height:5px;background:rgba(255,255,255,.1);border-radius:100px;overflow:hidden;}
+.pb-f{height:100%;border-radius:100px;width:0;transition:width .8s ease;}
+.fb{background:linear-gradient(90deg,#2AABEE,#007AFF);}
+.fp{background:linear-gradient(90deg,#FF2D55,#FF9500);}
+.fg{background:linear-gradient(90deg,#FF9F0A,#FF6B00);}
+.fgr{background:linear-gradient(90deg,#34C759,#2AABEE);}
+.fr{background:linear-gradient(90deg,#FF9500,#FF3B30);}
+.fv{background:linear-gradient(90deg,#FF2D55,#AF52DE);}
+.pb-sub{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:rgba(255,255,255,.28);}
+
+/* ── МЕТКИ СЕКЦИЙ ── */
+.sec{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.3);padding:10px 2px 5px;}
+
+/* ── СЕТКА СТАТИСТИКИ ── */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.sc-c{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:12px;}
+.sc-i{font-size:17px;margin-bottom:4px;}
+.sc-v{font-size:20px;font-weight:700;letter-spacing:-.5px;}
+.sc-l{font-size:11px;color:rgba(255,255,255,.4);margin-top:2px;line-height:1.3;}
+
+/* ── СПИСКИ ── */
+.lst{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;overflow:hidden;}
+.row{display:flex;align-items:center;gap:11px;padding:11px 13px;}
+.row+.row{border-top:1px solid rgba(255,255,255,.05);}
+.ri{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.ri-b{background:rgba(0,122,255,.15);}
+.ri-p{background:rgba(255,45,85,.15);}
+.ri-o{background:rgba(255,149,0,.15);}
+.ri-g{background:rgba(52,199,89,.15);}
+.ri-v{background:rgba(175,82,222,.15);}
+.ri-r{background:rgba(255,59,48,.15);}
+.row-c{flex:1;min-width:0;}
+.rt{font-size:14px;font-weight:500;}
+.rs{font-size:12px;color:rgba(255,255,255,.4);margin-top:1px;}
+.rv{font-size:13px;font-weight:600;color:rgba(255,255,255,.4);flex-shrink:0;margin-left:auto;}
+
+/* ── СТЕКЛЯННЫЕ КАРТОЧКИ ── */
+.g{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;}
+.gp{padding:14px 15px;}
+
+/* ── БАННЕРЫ ── */
+.bn{border-radius:13px;padding:13px;display:flex;gap:11px;align-items:flex-start;}
+.bn-o{background:rgba(255,149,0,.08);border:1px solid rgba(255,149,0,.22);}
+.bn-r{background:rgba(255,59,48,.08);border:1px solid rgba(255,59,48,.22);}
+.bn-g{background:rgba(52,199,89,.08);border:1px solid rgba(52,199,89,.22);}
+.bn-i{font-size:20px;flex-shrink:0;margin-top:1px;}
+.bn-t{font-size:14px;font-weight:600;margin-bottom:3px;}
+.bn-s{font-size:13px;color:rgba(255,255,255,.5);line-height:1.4;}
+
+/* ── ЧИПЫ ── */
+.chip{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:100px;font-size:12px;font-weight:600;}
+.ch-g{background:rgba(52,199,89,.15);color:#34C759;}
+.ch-b{background:rgba(0,122,255,.15);color:#5BA4FF;}
+.ch-o{background:rgba(255,149,0,.15);color:#FF9500;}
+.ch-r{background:rgba(255,59,48,.15);color:#FF3B30;}
+
+/* ── СТРОКИ УРОВНЕЙ ── */
+.lvr{display:flex;gap:11px;align-items:center;padding:11px 13px;}
+.lvr+.lvr{border-top:1px solid rgba(255,255,255,.05);}
+.lvr.lock{opacity:.32;}
+.lv-i{width:36px;height:36px;border-radius:9px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;}
+.lv-c{flex:1;}
+.lv-n{font-size:14px;font-weight:600;}
+.lv-r{font-size:11px;color:rgba(255,255,255,.38);margin-top:1px;}
+.lv-b{font-size:11px;color:#34C759;margin-top:2px;}
+.lv-rr{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;}
+.lv-chk{font-size:15px;color:#34C759;}
+.lv-dt{font-size:11px;color:rgba(255,255,255,.28);}
+
+/* ── ГРАФИК ── */
+.chart{padding:12px 13px;}
+.chart-bs{display:flex;align-items:flex-end;gap:5px;height:80px;margin-bottom:6px;}
+.cbc{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;}
+.cbw{flex:1;display:flex;align-items:flex-end;width:100%;}
+.cb{width:100%;border-radius:4px 4px 0 0;min-height:3px;}
+.cb-n{background:linear-gradient(180deg,rgba(42,171,238,.85),rgba(42,171,238,.25));}
+.cb-t{background:linear-gradient(180deg,#007AFF,rgba(0,122,255,.4));box-shadow:0 0 7px rgba(0,122,255,.4);}
+.cbl{font-size:10px;color:rgba(255,255,255,.3);margin-top:4px;}
+
+/* ── БЕРЕМЕННОСТЬ ── */
+.preg{border-radius:14px;padding:15px;border:1px solid rgba(255,45,85,.2);background:linear-gradient(135deg,rgba(255,45,85,.08),rgba(175,82,222,.06));}
+.p-trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:12px;}
+.p-cell{text-align:center;background:rgba(0,0,0,.25);border-radius:9px;padding:9px 4px;}
+.p-ico{font-size:14px;margin-bottom:2px;}
+.p-val{font-size:14px;font-weight:700;}
+.p-lbl{font-size:10px;color:rgba(255,255,255,.38);margin-top:1px;}
+
+/* ── РОЖДЕНИЕ ── */
+.big{font-size:42px;font-weight:800;letter-spacing:-2px;line-height:1;}
+.big-sub{font-size:12px;color:rgba(255,255,255,.4);margin-top:3px;}
+.brow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);}
+.brow:last-child{border-bottom:none;}
+.bk{font-size:13px;color:rgba(255,255,255,.45);}
+.bv-g{font-size:13px;font-weight:700;color:#34C759;}
+.bv-d{font-size:13px;font-weight:700;color:rgba(255,255,255,.2);}
+
+/* ── ЛЕНТА СОБЫТИЙ ── */
+.tl{padding-left:12px;border-left:2px solid rgba(255,255,255,.1);}
+.tl-e{position:relative;padding:2px 0 11px 12px;}
+.tl-e::before{content:'';position:absolute;left:-17px;top:5px;width:8px;height:8px;border-radius:50%;background:#2AABEE;border:2px solid #0f0f0f;}
+.tl-t{font-size:14px;font-weight:600;}
+.tl-s{font-size:12px;color:rgba(255,255,255,.4);margin-top:1px;}
+
+/* ── ПУСТОЙ БЛОК ── */
+.info{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:28px 20px;text-align:center;}
+
+/* ── НИЖНЯЯ НАВИГАЦИЯ (position:fixed — единственный надёжный вариант для Telegram) ── */
+.bnav{
+  position:fixed;bottom:0;left:0;right:0;z-index:9999;
+  display:flex;
+  background:rgba(10,10,10,.98);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid rgba(255,255,255,.09);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.nt{
+  flex:1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  height:60px;
+  background:none;border:none;
+  cursor:pointer;
+  touch-action:manipulation; /* убирает 300ms задержку */
+  user-select:none;
+  font-family:inherit;
+  position:relative;
+  /* важно: без pointer-events:none! */
+}
+.nt-i{font-size:21px;line-height:1;position:relative;}
+.nt-l{font-size:10px;font-weight:500;color:rgba(255,255,255,.35);}
+.nt.on .nt-l{color:#2AABEE;}
+.ndot{position:absolute;top:-2px;right:-5px;width:7px;height:7px;background:#FF3B30;border-radius:50%;border:1.5px solid #0a0a0a;}
+
+/* ── АНИМАЦИИ ── */
+@keyframes hb{0%,100%{transform:scale(1)}50%{transform:scale(1.28)}}
+@keyframes pls{0%,100%{opacity:1}50%{opacity:.5}}
+.hb{animation:hb 1.5s ease-in-out infinite;display:inline-block;}
+.pls{animation:pls 1.4s ease-in-out infinite;}
+</style>
+</head>
+<body>
+
+<!-- ДЕМО-ПОЛОСА (position:fixed сверху) -->
+<div class="demo">
+  <button class="dc on" onclick="setScn('normal',this)">💍 Норма</button>
+  <button class="dc" onclick="setScn('warn',this)">⚠️ Внимание</button>
+  <button class="dc" onclick="setScn('divorce',this)">💔 Развод</button>
+  <button class="dc" onclick="setScn('preg',this)">🤰 Беременность</button>
+  <button class="dc" onclick="setScn('child',this)">👶 Ребёнок</button>
+</div>
+
+<!-- ══ ГЛАВНАЯ ══ -->
+<div id="p-home" class="page on">
+
+  <div class="hdr">
+    <div class="hdr-l">
+      <div class="hdr-ico">🔐</div>
+      <div class="hdr-t">Verifure</div>
+    </div>
+    <div class="online">● В сети</div>
+  </div>
+
+  <div class="cc">
+    <div class="cc-badge">💍 Брак</div>
+    <div class="avs">
+      <div class="av av1" id="av1">А</div>
+      <div class="av-h"><span class="hb">❤️</span></div>
+      <div class="av av2" id="av2">М</div>
+    </div>
+    <div class="cc-name" id="ccname">Александр ∙ Мария</div>
+    <div class="cc-lvl" id="cclvl"><span class="lvb lg">🥇 Золотая свадьба</span></div>
+    <div class="cc-row">
+      <div class="cc-cell"><div class="cclbl">В браке</div><div class="ccval bl" id="ccdays">247 дней</div></div>
+      <div class="cc-cell"><div class="cclbl">Дата создания</div><div class="ccval" id="ccdate" style="font-size:14px">12 янв 2026</div></div>
+    </div>
+    <div>
+      <div class="pb-h">
+        <span class="pb-l" id="pblbl">До следующего уровня</span>
+        <span class="pb-v" id="pbval">53 дня</span>
+      </div>
+      <div class="pb-bg"><div class="pb-f fg" id="mainfill"></div></div>
+      <div class="pb-sub"><span id="pbfrom">🥇 Золотая</span><span id="pbto">💎 Бриллиантовая</span></div>
+    </div>
+  </div>
+
+  <div id="wz"></div>
+
+  <div class="sec">Активность пары</div>
+  <div class="sg">
+    <div class="sc-c"><div class="sc-i">💬</div><div class="sc-v" id="hmsgs">15 430</div><div class="sc-l">Всего сообщений</div></div>
+    <div class="sc-c"><div class="sc-i">🔥</div><div class="sc-v" id="hstreak">46 дн.</div><div class="sc-l">Серия активности</div></div>
+    <div class="sc-c"><div class="sc-i">📅</div><div class="sc-v" id="havg">120</div><div class="sc-l">Сред. в день</div></div>
+    <div class="sc-c"><div class="sc-i">❤️</div><div class="sc-v" id="hlove">87%</div><div class="sc-l">Уровень любви</div></div>
+  </div>
+
+  <div class="sec">Сегодня</div>
+  <div class="lst">
+    <div class="row">
+      <div class="ri ri-b">💬</div>
+      <div class="row-c"><div class="rt">Сообщений сегодня</div><div class="rs" id="todaysub">47 из ~120</div></div>
+      <div class="chip ch-b" id="todayv">47</div>
+    </div>
+    <div class="row">
+      <div class="ri ri-g">✅</div>
+      <div class="row-c"><div class="rt">Серия активности</div><div class="rs">Не прерывалась</div></div>
+      <div class="rv" id="streakr">46 дн.</div>
+    </div>
+    <div class="row">
+      <div class="ri ri-v">⏱️</div>
+      <div class="row-c"><div class="rt">Последнее сообщение</div><div class="rs" id="lastu">Мария</div></div>
+      <div class="rv">10:30</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ ОТНОШЕНИЯ ══ -->
+<div id="p-rel" class="page">
+
+  <div class="ptitle">
+    <h1>Отношения</h1>
+    <span class="chip ch-g" id="relchip">Активные</span>
+  </div>
+
+  <div class="g gp" style="margin-bottom:10px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <div style="font-size:36px" id="rlvlico">🥇</div>
+      <div>
+        <div style="font-size:17px;font-weight:700" id="rlvlname">Золотая свадьба</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.4);margin-top:1px" id="rlvlrange">180–365 дней</div>
+        <div style="font-size:12px;color:#34C759;margin-top:3px" id="rlvlbonus">+10% шанс рождения</div>
+      </div>
+    </div>
+    <div class="pb-h"><span class="pb-l">Прогресс уровня</span><span class="pb-v" id="rpct">38%</span></div>
+    <div class="pb-bg" style="height:6px"><div class="pb-f fg" id="rfill"></div></div>
+  </div>
+
+  <div class="sec">Все уровни</div>
+  <div class="lst" id="rlevels"></div>
+
+  <div class="sec">История событий</div>
+  <div class="g gp"><div class="tl" id="rtl"></div></div>
+
+</div>
+
+<!-- ══ СТАТИСТИКА ══ -->
+<div id="p-stats" class="page">
+
+  <div class="ptitle"><h1>Статистика</h1></div>
+
+  <div class="g" style="margin-bottom:10px">
+    <div style="padding:11px 13px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.3)">Сообщения за неделю</div>
+    <div class="chart">
+      <div class="chart-bs" id="cbars"></div>
+      <div style="display:flex;gap:5px" id="clbls"></div>
+    </div>
+  </div>
+
+  <div class="lst" style="margin-bottom:10px">
+    <div class="row"><div class="ri ri-b">💬</div><div class="row-c"><div class="rt">Всего сообщений</div></div><div class="rv" id="smsgs">15 430</div></div>
+    <div class="row"><div class="ri ri-o">📈</div><div class="row-c"><div class="rt">Рост за месяц</div></div><div style="font-size:14px;font-weight:700;color:#34C759;margin-left:auto">+12%</div></div>
+    <div class="row"><div class="ri ri-p">💗</div><div class="row-c"><div class="rt">Пиковый день</div><div class="rs">Рекорд активности</div></div><div class="rv">247 сообщ.</div></div>
+    <div class="row"><div class="ri ri-g">📅</div><div class="row-c"><div class="rt">Дней в браке</div></div><div class="rv" id="sdays">247</div></div>
+  </div>
+
+  <div class="sec">Уровень любви</div>
+  <div class="g gp" style="margin-bottom:10px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div>
+        <div style="font-size:40px;font-weight:800;letter-spacing:-2px;line-height:1" id="sloven">87<span style="font-size:16px;font-weight:500;color:rgba(255,255,255,.4)">%</span></div>
+        <div style="font-size:12px;color:rgba(255,255,255,.4);margin-top:3px" id="slovelbl">Сильная любовь 💕</div>
+      </div>
+      <div style="font-size:44px">❤️</div>
+    </div>
+    <div class="pb-bg" style="height:7px"><div class="pb-f fp" id="slovefill"></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:11px;color:rgba(255,255,255,.25)"><span>0%</span><span>100%</span></div>
+  </div>
+
+  <div class="sec">Вклад партнёров</div>
+  <div class="g gp">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="av" style="width:26px;height:26px;font-size:11px" id="sav1">А</div>
+            <span style="font-size:14px;font-weight:500" id="sn1">Александр</span>
+          </div>
+          <span style="font-size:14px;font-weight:700">52%</span>
+        </div>
+        <div class="pb-bg"><div class="pb-f fb" id="sf1"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="av" style="width:26px;height:26px;font-size:11px;background:linear-gradient(135deg,#FF2D55,#FF9500)" id="sav2">М</div>
+            <span style="font-size:14px;font-weight:500" id="sn2">Мария</span>
+          </div>
+          <span style="font-size:14px;font-weight:700">48%</span>
+        </div>
+        <div class="pb-bg"><div class="pb-f fp" id="sf2"></div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ СЕМЬЯ ══ -->
+<div id="p-fam" class="page">
+
+  <div class="ptitle"><h1>Семья</h1></div>
+
+  <div id="fdyn"></div>
+
+  <div class="sec">Условия рождения</div>
+  <div class="lst" id="fcond"></div>
+
+  <div class="sec">Дети</div>
+  <div id="fkids"></div>
+
+</div>
+
+<!-- ══ НИЖНЯЯ НАВИГАЦИЯ (position:fixed) ══ -->
+<nav class="bnav">
+  <button class="nt on" id="nt-home" onclick="goPage('home',this)">
+    <div class="nt-i">🏠</div>
+    <div class="nt-l">Главная</div>
+  </button>
+  <button class="nt" id="nt-rel" onclick="goPage('rel',this)">
+    <div class="nt-i" id="relnavico">💕</div>
+    <div class="nt-l">Отношения</div>
+  </button>
+  <button class="nt" id="nt-stats" onclick="goPage('stats',this)">
+    <div class="nt-i">📊</div>
+    <div class="nt-l">Статистика</div>
+  </button>
+  <button class="nt" id="nt-fam" onclick="goPage('fam',this)">
+    <div class="nt-i">👨‍👩‍👧</div>
+    <div class="nt-l">Семья</div>
+  </button>
+</nav>
+
+<script>
+/* ── ДАННЫЕ ── */
+const LEVELS=[
+  {id:'new',      name:'Новая пара',           icon:'💙',min:0,  max:30,  cls:'ln',bonus:'Начало пути',        cb:0 },
+  {id:'bronze',   name:'Бронзовая свадьба',    icon:'🥉',min:30, max:90,  cls:'lb',bonus:'+2% шанс рождения',  cb:2 },
+  {id:'silver',   name:'Серебряная свадьба',   icon:'🥈',min:90, max:180, cls:'ls',bonus:'+5% шанс рождения',  cb:5 },
+  {id:'gold',     name:'Золотая свадьба',      icon:'🥇',min:180,max:365, cls:'lg',bonus:'+10% шанс рождения', cb:10},
+  {id:'diamond',  name:'Бриллиантовая свадьба',icon:'💎',min:365,max:730, cls:'ld',bonus:'+20% шанс рождения', cb:20},
+  {id:'legendary',name:'Легендарный союз',     icon:'👑',min:730,max:9999,cls:'ll',bonus:'+30% шанс рождения', cb:30},
+];
+const SAVED=JSON.parse(localStorage.getItem('vrf4')||'null');
+const S=SAVED||{
+  u1:{name:'Александр',init:'А'},u2:{name:'Мария',init:'М'},
+  date:'2026-01-12',
+  msgs:15430,today:47,week:[82,97,145,110,58,163,47],
+  streak:46,love:87,inactive:0,
+  preg:false,pregDay:0,hasChild:false,children:[],
+};
+function save(){try{localStorage.setItem('vrf4',JSON.stringify(S));}catch(e){}}
+
+/* ── УТИЛИТЫ ── */
+const G=id=>document.getElementById(id);
+function daysMarried(){return Math.max(0,Math.floor((Date.now()-new Date(S.date))/86400000));}
+function curLvl(d){for(let i=LEVELS.length-1;i>=0;i--)if(d>=LEVELS[i].min)return LEVELS[i];return LEVELS[0];}
+function nxtLvl(d){const c=curLvl(d),i=LEVELS.indexOf(c);return i<LEVELS.length-1?LEVELS[i+1]:null;}
+function lvlPct(d){const c=curLvl(d),n=nxtLvl(d);if(!n)return 100;return Math.round(((d-c.min)/(c.max-c.min))*100);}
+function dToNext(d){const c=curLvl(d);if(!nxtLvl(d))return null;return Math.max(0,c.max-d);}
+function fmtDate(s){const d=new Date(s);const m=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];return d.getDate()+' '+m[d.getMonth()]+' '+d.getFullYear();}
+function addDays(s,n){const d=new Date(s);d.setDate(d.getDate()+n);return fmtDate(d.toISOString());}
+function loveLbl(p){if(p>=90)return'Безумная любовь 💑';if(p>=75)return'Сильная любовь 💕';if(p>=60)return'Хорошие отношения 💛';if(p>=40)return'Нейтральные';if(p>=20)return'Требует внимания ⚠️';return'Под угрозой 🚨';}
+function bChance(d,msgs,str,lvl){if(d<180||S.love<60||S.inactive>0)return 0;let c=10;c+=Math.floor(msgs/1000);if(str>=30)c+=5;c+=lvl.cb;return Math.min(90,c);}
+
+/* прогресс-бар: сбрасываем, затем через rAF анимируем */
+function fill(id,pct,cls){
+  const el=G(id);if(!el)return;
+  el.className='pb-f '+cls;
+  el.style.transition='none';
+  el.style.width='0%';
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      el.style.transition='width .8s ease';
+      el.style.width=pct+'%';
+    });
+  });
+}
+
+/* ── РЕНДЕР ── */
+function render(){
+  const d=daysMarried(),lvl=curLvl(d),nl=nxtLvl(d),pct=lvlPct(d),dtn=dToNext(d);
+  const avg=Math.round(S.msgs/Math.max(1,d));
+
+  /* ГЛАВНАЯ */
+  G('av1').textContent=S.u1.init;
+  G('av2').textContent=S.u2.init;
+  G('ccname').textContent=S.u1.name+' ∙ '+S.u2.name;
+  G('ccdays').textContent=d+' дней';
+  G('ccdate').textContent=fmtDate(S.date);
+  G('cclvl').innerHTML='<span class="lvb '+lvl.cls+'">'+lvl.icon+' '+lvl.name+'</span>';
+  G('pblbl').textContent=dtn!==null?'До следующего уровня':'Последний уровень';
+  G('pbval').textContent=dtn!==null?dtn+' дней':'Максимум!';
+  G('pbfrom').textContent=lvl.icon+' '+lvl.name.split(' ')[0];
+  G('pbto').textContent=nl?nl.icon+' '+nl.name.split(' ')[0]:'👑 Максимум';
+  fill('mainfill',pct,lvl.id==='gold'?'fg':'fb');
+  G('hmsgs').textContent=S.msgs.toLocaleString('ru');
+  G('hstreak').textContent=S.streak+' дн.';
+  G('havg').textContent=avg;
+  G('hlove').textContent=S.love+'%';
+  G('todayv').textContent=S.today;
+  G('todaysub').textContent=S.today+' из ~'+avg+' ожидаемых';
+  G('streakr').textContent=S.streak+' дн.';
+  G('lastu').textContent=S.u2.name;
+
+  const wz=G('wz');
+  if(S.inactive>=7){
+    const p=Math.min(100,Math.round((S.inactive/14)*100));
+    wz.innerHTML='<div class="bn bn-r" style="margin-bottom:10px"><div class="bn-i pls">💔</div><div><div class="bn-t">Риск развода</div><div class="bn-s">Партнёр не был активен <b>'+S.inactive+' дней</b></div><div style="margin-top:9px"><div class="pb-bg"><div class="pb-f fr" style="width:'+p+'%"></div></div><div style="font-size:11px;color:#FF3B30;font-weight:700;margin-top:4px">Прогресс разрушения: '+p+'%</div></div></div></div>';
+  }else if(S.inactive>=3){
+    wz.innerHTML='<div class="bn bn-o" style="margin-bottom:10px"><div class="bn-i">⚠️</div><div><div class="bn-t">Отношения требуют внимания</div><div class="bn-s">Партнёр не был активен <b>'+S.inactive+' дня</b>. Напишите ему!</div></div></div>';
+  }else{wz.innerHTML='';}
+
+  /* ОТНОШЕНИЯ */
+  G('rlvlico').textContent=lvl.icon;
+  G('rlvlname').textContent=lvl.name;
+  G('rlvlrange').textContent=lvl.min+'–'+(lvl.max===9999?'∞':lvl.max)+' дней';
+  G('rlvlbonus').textContent=lvl.bonus;
+  G('rpct').textContent=pct+'%';
+  fill('rfill',pct,lvl.id==='gold'?'fg':'fb');
+  const rc=G('relchip');
+  if(S.inactive>=7){rc.textContent='Риск развода';rc.className='chip ch-r';}
+  else if(S.inactive>=3){rc.textContent='Требуют внимания';rc.className='chip ch-o';}
+  else{rc.textContent='Активные';rc.className='chip ch-g';}
+
+  G('rlevels').innerHTML=LEVELS.map((l,i)=>{
+    const done=d>=l.min,cur=l.id===lvl.id;
+    const ds=done?(i===0?fmtDate(S.date):'от '+addDays(S.date,l.min)):'';
+    return'<div class="lvr'+(done?'':' lock')+'">'+
+      '<div class="lv-i">'+l.icon+'</div>'+
+      '<div class="lv-c"><div class="lv-n">'+l.name+(cur?' <span style="font-size:11px;color:#2AABEE">● сейчас</span>':'')+'</div>'+
+      '<div class="lv-r">'+l.min+'–'+(l.max===9999?'∞':l.max)+' дней</div>'+
+      '<div class="lv-b">'+l.bonus+'</div></div>'+
+      '<div class="lv-rr">'+
+      (done?'<div class="lv-chk">✓</div>':'<div style="font-size:13px;color:rgba(255,255,255,.22)">🔒</div>')+
+      (done?'<div class="lv-dt">'+ds+'</div>':'')+
+      '</div></div>';
+  }).join('');
+
+  G('rtl').innerHTML=LEVELS.filter(l=>d>=l.min).reverse().map(l=>
+    '<div class="tl-e"><div class="tl-t">'+l.icon+' '+l.name+'</div>'+
+    '<div class="tl-s">'+(l.id==='new'?fmtDate(S.date):addDays(S.date,l.min))+'</div></div>'
+  ).join('');
+
+  /* СТАТИСТИКА */
+  G('smsgs').textContent=S.msgs.toLocaleString('ru');
+  G('sdays').textContent=d;
+  G('sloven').innerHTML=S.love+'<span style="font-size:16px;font-weight:500;color:rgba(255,255,255,.4)">%</span>';
+  G('slovelbl').textContent=loveLbl(S.love);
+  fill('slovefill',S.love,'fp');
+  G('sav1').textContent=S.u1.init;G('sav2').textContent=S.u2.init;
+  G('sn1').textContent=S.u1.name;G('sn2').textContent=S.u2.name;
+  fill('sf1',52,'fb');fill('sf2',48,'fp');
+  renderChart();
+
+  /* СЕМЬЯ */
+  const chance=bChance(d,S.msgs,S.streak,lvl);
+  let fdyn='';
+  if(S.preg){
+    const pp=Math.round((S.pregDay/30)*100);
+    fdyn='<div class="preg" style="margin-bottom:10px"><div style="display:flex;align-items:center;gap:11px;margin-bottom:12px"><div style="font-size:34px">🤰</div><div><div style="font-size:16px;font-weight:700">Ожидание пополнения</div><div style="font-size:12px;color:rgba(255,255,255,.4);margin-top:1px">Период: 30 дней</div></div></div>'+
+      '<div class="pb-h"><span class="pb-l">День беременности</span><span class="pb-v">'+S.pregDay+' / 30</span></div>'+
+      '<div class="pb-bg" style="height:7px"><div class="pb-f fv" style="width:'+pp+'%"></div></div>'+
+      '<div class="p-trio">'+
+        '<div class="p-cell"><div class="p-ico">❤️</div><div class="p-val">'+S.love+'%</div><div class="p-lbl">Любовь</div></div>'+
+        '<div class="p-cell"><div class="p-ico">💬</div><div class="p-val">'+S.msgs.toLocaleString('ru')+'</div><div class="p-lbl">Сообщений</div></div>'+
+        '<div class="p-cell"><div class="p-ico">🔥</div><div class="p-val">'+S.streak+'</div><div class="p-lbl">Серия</div></div>'+
+      '</div></div>';
+  }else if(S.hasChild){
+    fdyn='<div class="bn bn-g" style="margin-bottom:10px"><div class="bn-i">🎉</div><div><div class="bn-t">Поздравляем!</div><div class="bn-s">В вашей семье появилось пополнение! Подарок отправлен через @Verifure</div></div></div>';
+  }else{
+    const mb=Math.floor(S.msgs/1000),sb=S.streak>=30?5:0;
+    fdyn='<div class="sec">Вероятность рождения</div><div class="g gp" style="margin-bottom:10px">'+
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:13px">'+
+        '<div><div class="big">'+chance+'<span style="font-size:18px;font-weight:500;color:rgba(255,255,255,.4)">%</span></div><div class="big-sub">Текущий шанс</div></div>'+
+        '<div style="font-size:44px">👶</div></div>'+
+      '<div class="pb-bg" style="height:7px"><div class="pb-f fgr" id="birthfill"></div></div>'+
+      '<div style="margin-top:12px">'+
+        '<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:rgba(255,255,255,.3);margin-bottom:8px">Бонусы</div>'+
+        '<div class="brow"><span class="bk">💬 За сообщения (×'+Math.floor(S.msgs/1000)+')</span><span class="'+(mb>0?'bv-g':'bv-d')+'">+'+mb+'%</span></div>'+
+        '<div class="brow"><span class="bk">🔥 Серия 30+ дней</span><span class="'+(sb>0?'bv-g':'bv-d')+'">+'+sb+'%</span></div>'+
+        '<div class="brow"><span class="bk">'+lvl.icon+' '+lvl.name+'</span><span class="'+(lvl.cb>0?'bv-g':'bv-d')+'">+'+lvl.cb+'%</span></div>'+
+        '<div class="brow"><span class="bk" style="color:#fff;font-weight:600">Базовый шанс</span><span style="font-size:13px;font-weight:700;color:rgba(255,255,255,.5)">10%</span></div>'+
+      '</div></div>';
+  }
+  G('fdyn').innerHTML=fdyn;
+  if(!S.preg&&!S.hasChild)fill('birthfill',chance,'fgr');
+
+  G('fcond').innerHTML=[
+    {ico:'📅',lbl:'Брак 180+ дней',ok:d>=180,val:d+' дн.'},
+    {ico:'❤️',lbl:'Уровень любви 60%+',ok:S.love>=60,val:S.love+'%'},
+    {ico:'👥',lbl:'Оба партнёра активны',ok:S.inactive===0,val:S.inactive===0?'Да':'Нет'},
+    {ico:'💬',lbl:'1000+ сообщений',ok:S.msgs>=1000,val:S.msgs.toLocaleString('ru')},
+  ].map(c=>'<div class="row"><div class="ri '+(c.ok?'ri-g':'ri-r')+'">'+c.ico+'</div>'+
+    '<div class="row-c"><div class="rt">'+c.lbl+'</div></div>'+
+    '<div style="display:flex;align-items:center;gap:7px;flex-shrink:0">'+
+    '<span style="font-size:12px;color:rgba(255,255,255,.4)">'+c.val+'</span>'+
+    '<span style="font-size:15px">'+(c.ok?'✅':'❌')+'</span></div></div>').join('');
+
+  G('fkids').innerHTML=S.hasChild&&S.children.length
+    ?S.children.map((c,i)=>'<div class="lst" style="margin-bottom:8px"><div class="row"><div class="ri ri-p">👶</div><div class="row-c"><div class="rt">Ребёнок '+(i+1)+': '+(c.name||'Малыш')+'</div><div class="rs">Родился '+(c.date||'сегодня')+'</div></div><div class="chip ch-g">❤️</div></div></div>').join('')
+    :S.preg
+      ?'<div class="info"><div style="font-size:34px;margin-bottom:8px">🤰</div><div style="font-size:15px;font-weight:700;margin-bottom:5px">Ждём пополнения</div><div style="font-size:13px;color:rgba(255,255,255,.4)">Ещё '+(30-S.pregDay)+' дней</div></div>'
+      :'<div class="info"><div style="font-size:34px;margin-bottom:8px">👶</div><div style="font-size:15px;font-weight:700;margin-bottom:5px">Детей пока нет</div><div style="font-size:13px;color:rgba(255,255,255,.4)">Укрепляйте отношения — и семья пополнится</div></div>';
+
+  G('relnavico').innerHTML=S.inactive>=7?'💔<div class="ndot"></div>':S.inactive>=3?'⚠️<div class="ndot"></div>':'💕';
+  save();
+}
+
+function renderChart(){
+  const W=S.week,mx=Math.max(...W),DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  G('cbars').innerHTML=W.map((v,i)=>{const t=i===W.length-1,h=Math.max(3,Math.round((v/mx)*72));return'<div class="cbc"><div class="cbw"><div class="cb '+(t?'cb-t':'cb-n')+'" style="height:'+h+'px"></div></div></div>';}).join('');
+  G('clbls').innerHTML=W.map((_,i)=>'<div class="cbl" style="flex:1;text-align:center">'+(i===W.length-1?'Сег':DN[i])+'</div>').join('');
+}
+
+/* ── НАВИГАЦИЯ ── */
+function goPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nt').forEach(n=>n.classList.remove('on'));
+  G('p-'+id).classList.add('on');
+  btn.classList.add('on');
+  /* надёжный скролл наверх для всех WebView */
+  window.scrollTo(0,0);
+  document.documentElement.scrollTop=0;
+  document.body.scrollTop=0;
+  render();
+}
+
+/* ── СЦЕНАРИИ ── */
+function setScn(name,btn){
+  document.querySelectorAll('.dc').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on');
+  switch(name){
+    case'normal':S.inactive=0;S.love=87;S.preg=false;S.hasChild=false;S.msgs=15430;S.streak=46;S.today=47;break;
+    case'warn':  S.inactive=3;S.love=70;S.preg=false;S.hasChild=false;break;
+    case'divorce':S.inactive=7;S.love=35;S.preg=false;S.hasChild=false;break;
+    case'preg':  S.inactive=0;S.love=90;S.preg=true;S.pregDay=15;S.hasChild=false;break;
+    case'child': S.inactive=0;S.love=95;S.preg=false;S.hasChild=true;S.children=[{name:'Алёша',date:'24 июн 2026'}];break;
+  }
+  render();
+}
+
+/* ── INIT ── */
+(function(){
+  const tg=window.Telegram&&window.Telegram.WebApp;
+  if(tg){
+    tg.ready();
+    tg.expand();
+    /* отключить свайп-закрытие, чтобы не перехватывал клики */
+    if(tg.disableVerticalSwipes)tg.disableVerticalSwipes();
+    if(tg.setBackgroundColor)tg.setBackgroundColor('#0f0f0f');
+    if(tg.setHeaderColor)tg.setHeaderColor('#0f0f0f');
+  }
+  render();
+})();
+</script>
+</body>
+</html>
